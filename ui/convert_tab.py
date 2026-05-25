@@ -1,6 +1,7 @@
 from pathlib import Path
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QFormLayout,
-                             QLabel, QLineEdit, QPushButton, QGroupBox, QFileDialog, QDoubleSpinBox, QSpinBox)
+from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
+                             QLabel, QLineEdit, QPushButton, QFileDialog, QDoubleSpinBox, QSpinBox, QFrame)
+
 
 class ConvertTab(QWidget):
     def __init__(self, parent=None):
@@ -8,12 +9,40 @@ class ConvertTab(QWidget):
         self.icon_path = None
         self._setup_ui()
 
+    def _create_card(self, title_text: str):
+        card = QFrame()
+        card.setObjectName("card")
+        layout = QVBoxLayout(card)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(15)
+
+        title_lbl = QLabel(title_text)
+        title_lbl.setStyleSheet("font-size: 15px; font-weight: 600; color: #111111; border: none;")
+        layout.addWidget(title_lbl)
+
+        content_layout = QGridLayout()
+        content_layout.setHorizontalSpacing(20)
+        content_layout.setVerticalSpacing(15)
+        layout.addLayout(content_layout)
+
+        return card, content_layout
+
+    def _add_field(self, layout, row, col, label, widget, col_span=1):
+        lbl = QLabel(label)
+        lbl.setStyleSheet("color: #555555; font-size: 12px; font-weight: 500;")
+        cell_layout = QVBoxLayout()
+        cell_layout.setSpacing(6)
+        cell_layout.addWidget(lbl)
+        cell_layout.addWidget(widget)
+        layout.addLayout(cell_layout, row, col, 1, col_span)
+
     def _setup_ui(self):
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 10, 0, 10)
+        layout.setSpacing(20)
 
-        # ── 1. 应用程序信息 ──
-        app_group = QGroupBox("1. 应用程序信息 (HuskyLens 显示)")
-        app_layout = QFormLayout(app_group)
+        # ── 显示信息卡片 ──
+        app_card, app_grid = self._create_card("Device Display Info (板端显示)")
 
         self.edit_name_en = QLineEdit("My Model")
         self.edit_name_zh = QLineEdit("我的模型")
@@ -21,22 +50,30 @@ class ConvertTab(QWidget):
 
         self.edit_icon = QLineEdit()
         self.edit_icon.setReadOnly(True)
-        self.edit_icon.setPlaceholderText("可选: 60x60 PNG (透明背景白线图标)")
-        self.btn_browse_icon = QPushButton("浏览...")
+        self.edit_icon.setPlaceholderText("留空自动生成占位图")
+        self.btn_browse_icon = QPushButton("Browse")
         self.btn_browse_icon.clicked.connect(self._browse_icon)
+
         icon_box = QHBoxLayout()
         icon_box.addWidget(self.edit_icon)
         icon_box.addWidget(self.btn_browse_icon)
 
-        app_layout.addRow("应用名称 (English):", self.edit_name_en)
-        app_layout.addRow("应用名称 (简体中文):", self.edit_name_zh)
-        app_layout.addRow("应用名称 (繁体中文):", self.edit_name_tw)
-        app_layout.addRow("应用图标 (Icon):", icon_box)
-        layout.addWidget(app_group)
+        self._add_field(app_grid, 0, 0, "Name (English)", self.edit_name_en)
+        self._add_field(app_grid, 0, 1, "Name (简体中文)", self.edit_name_zh)
+        self._add_field(app_grid, 1, 0, "Name (繁体中文)", self.edit_name_tw)
 
-        # ── 2. 推理及系统配置 ──
-        thres_group = QGroupBox("2. 默认推理阈值及系统限制")
-        thres_layout = QFormLayout(thres_group)
+        lbl_icon = QLabel("Icon (60x60 PNG)")
+        lbl_icon.setStyleSheet("color: #555555; font-size: 12px; font-weight: 500;")
+        icon_layout = QVBoxLayout()
+        icon_layout.setSpacing(6)
+        icon_layout.addWidget(lbl_icon)
+        icon_layout.addLayout(icon_box)
+        app_grid.addLayout(icon_layout, 1, 1)
+
+        layout.addWidget(app_card)
+
+        # ── 推理阈值卡片 ──
+        thres_card, thres_grid = self._create_card("Inference Thresholds & FPS")
 
         self.spin_det = QDoubleSpinBox()
         self.spin_det.setRange(0.01, 1.0)
@@ -51,27 +88,16 @@ class ConvertTab(QWidget):
         self.spin_fps = QSpinBox()
         self.spin_fps.setRange(1, 60)
         self.spin_fps.setValue(15)
-        self.spin_fps.setToolTip("限制最大帧率，建议 15-30")
 
-        thres_layout.addRow("检测阈值 (det_thres):", self.spin_det)
-        thres_layout.addRow("NMS阈值 (nms_thres):", self.spin_nms)
-        thres_layout.addRow("帧率限制 (fps_limit):", self.spin_fps)
-        layout.addWidget(thres_group)
+        self._add_field(thres_grid, 0, 0, "Detection Threshold", self.spin_det)
+        self._add_field(thres_grid, 0, 1, "NMS Threshold", self.spin_nms)
+        self._add_field(thres_grid, 0, 2, "Max FPS Limit", self.spin_fps)
 
-        # ── 3. nncase 高级参数 ──
-        nncase_group = QGroupBox("3. 转换引擎 (nncase)")
-        nncase_layout = QVBoxLayout(nncase_group)
-        lbl_info = QLabel("本工具将自动执行 PTQ 8-bit 量化并转换为 kmodel 格式。\n"
-                          "参数已锁定为 HuskyLens V2 官方要求：\n"
-                          "- Input Shape: [1, 3, 320, 320]")
-        lbl_info.setStyleSheet("color: #718093;")
-        nncase_layout.addWidget(lbl_info)
-        layout.addWidget(nncase_group)
-
+        layout.addWidget(thres_card)
         layout.addStretch()
 
     def _browse_icon(self):
-        file_path, _ = QFileDialog.getOpenFileName(self, "选择应用图标", "", "Images (*.png *.jpg *.jpeg)")
+        file_path, _ = QFileDialog.getOpenFileName(self, "选择图标", "", "Images (*.png *.jpg *.jpeg)")
         if file_path:
             self.icon_path = Path(file_path)
             self.edit_icon.setText(file_path)
@@ -83,8 +109,7 @@ class ConvertTab(QWidget):
         config.title_en = config.app_name_en
         config.title_zh = config.app_name_zh
         config.title_tw = config.app_name_tw
-
         config.det_threshold = self.spin_det.value()
         config.nms_threshold = self.spin_nms.value()
-        config.fps_limit = self.spin_fps.value()  # 传递UI参数
+        config.fps_limit = self.spin_fps.value()
         config.icon_path = self.icon_path

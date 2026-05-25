@@ -1,32 +1,52 @@
 from PyQt6.QtWidgets import QTextEdit
-from PyQt6.QtGui import QFont, QTextCursor, QColor
-from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QFont, QTextCursor
 
 
 class LogWidget(QTextEdit):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setReadOnly(True)
-        self.setFont(QFont("Consolas", 10))
-        self.setStyleSheet("background-color: #2f3640; color: #f5f6fa; padding: 5px;")
+        # 使用现代等宽字体
+        self.setFont(QFont("JetBrains Mono", 10))
+        if self.fontInfo().family() != "JetBrains Mono":
+            self.setFont(QFont("Consolas", 10))
+
+        self.setStyleSheet("""
+            QTextEdit {
+                background-color: #FFFFFF;
+                border: 1px solid #E8E8E8;
+                border-radius: 12px;
+                padding: 12px;
+            }
+        """)
         self.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
 
     def append_log(self, text: str, is_error: bool = False, is_success: bool = False):
-        """追加日志并自动滚动到底部"""
         self.moveCursor(QTextCursor.MoveOperation.End)
 
-        # 简单的高亮逻辑
-        color = "#f5f6fa"  # 默认白偏灰
-        if is_error:
-            color = "#e84118"  # 红色
-        elif is_success:
-            color = "#4cd137"  # 绿色
-        elif "[警告]" in text:
-            color = "#fbc531"  # 黄色
-        elif "[转换]" in text or "[打包]" in text:
-            color = "#00a8ff"  # 蓝色
+        color = "#555555"
+        border_color = "#E8E8E8"
+        icon = "•"
+        weight = "normal"
 
-        html_text = f'<span style="color: {color};">{text}</span>'
+        if is_error:
+            color = "#111111"
+            border_color = "#FF5555"
+            icon = "✕"
+            weight = "bold"
+        elif is_success:
+            color = "#111111"
+            border_color = "#111111"
+            icon = "✓"
+            weight = "bold"
+
+        # 使用 HTML 实现左边条和图标排版
+        html_text = f"""
+        <div style="border-left: 3px solid {border_color}; padding-left: 10px; margin-bottom: 4px; margin-top: 2px;">
+            <span style="color: {color}; font-weight: {weight};">{icon}&nbsp;&nbsp;{text}</span>
+        </div>
+        """
+
         self.insertHtml(html_text + "<br>")
         self.moveCursor(QTextCursor.MoveOperation.End)
 
