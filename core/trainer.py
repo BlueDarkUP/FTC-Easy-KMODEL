@@ -1,9 +1,3 @@
-"""
-core/trainer.py
-YOLO 训练线程，基于 ultralytics
-实时通过 Qt 信号推送日志、进度、指标
-"""
-
 from __future__ import annotations
 
 import traceback
@@ -15,26 +9,17 @@ from PyQt6.QtCore import QThread, pyqtSignal
 
 from core.dataset import DatasetInfo, TaskType
 
-
-# ──────────────────────────────────────────────
-#  训练配置 dataclass（与 UI 解耦）
-# ──────────────────────────────────────────────
-
 @dataclass
 class TrainConfig:
-    # 数据集
     dataset: DatasetInfo
 
-    # 模型
-    backbone: str = "yolov8n"       # yolov8n / yolo11n
+    backbone: str = "yolov8n"
 
-    # 基础参数
     epochs: int = 100
     imgsz: int = 320
-    batch: int = 16                 # -1 = auto
-    device: str = "auto"            # auto / cpu / 0 / 0,1
+    batch: int = 16
+    device: str = "auto"
 
-    # 学习率与优化器
     lr0: float = 0.01
     lrf: float = 0.01
     momentum: float = 0.937
@@ -42,24 +27,19 @@ class TrainConfig:
     warmup_epochs: float = 3.0
     warmup_momentum: float = 0.8
     warmup_bias_lr: float = 0.1
-    optimizer: str = "auto"         # auto / SGD / Adam / AdamW
+    optimizer: str = "auto"
 
-    # 正则化
     dropout: float = 0.0
     label_smoothing: float = 0.0
 
-    # 早停
     patience: int = 100
 
-    # 数据加载
     workers: int = 8
-    cache: str = "False"            # False / ram / disk
+    cache: str = "False"
     rect: bool = False
 
-    # 混合精度
     amp: bool = True
 
-    # 数据增强
     hsv_h: float = 0.015
     hsv_s: float = 0.7
     hsv_v: float = 0.4
@@ -72,12 +52,10 @@ class TrainConfig:
     mixup: float = 0.0
     copy_paste: float = 0.0
 
-    # 输出
     project: str = "runs"
     name: str = "train"
-    save_period: int = -1           # -1 = 只保存 best/last
+    save_period: int = -1
 
-    # 额外参数（用户自定义 key=value）
     extra: dict = field(default_factory=dict)
 
     @property
@@ -98,7 +76,7 @@ class TrainConfig:
         """转换为 model.train() 的关键字参数"""
         device_val: str | int | list
         if self.device == "auto":
-            device_val = ""          # ultralytics 自动选择
+            device_val = ""
         elif "," in self.device:
             device_val = [int(d.strip()) for d in self.device.split(",")]
         elif self.device == "cpu":
@@ -160,34 +138,25 @@ class TrainConfig:
         kwargs.update(self.extra)
         return kwargs
 
-
-# ──────────────────────────────────────────────
-#  训练线程
-# ──────────────────────────────────────────────
-
 class TrainThread(QThread):
-    # 信号
-    log        = pyqtSignal(str)           # 普通日志行
-    progress   = pyqtSignal(int, int)      # (当前epoch, 总epoch)
-    metrics    = pyqtSignal(dict)          # 每 epoch 结束的指标字典
-    finished_ok = pyqtSignal(Path)         # 训练成功，携带 best.pt 路径
-    finished_err = pyqtSignal(str)         # 训练失败，携带错误信息
+    log        = pyqtSignal(str)
+    progress   = pyqtSignal(int, int)
+    metrics    = pyqtSignal(dict)
+    finished_ok = pyqtSignal(Path)
+    finished_err = pyqtSignal(str)
 
     def __init__(self, config: TrainConfig, parent=None):
         super().__init__(parent)
         self.config = config
         self._stop_requested = False
-        self._trainer_ref = None           # 用于外部停止
+        self._trainer_ref = None
 
-    # ── 公开方法 ──────────────────────────────
     def request_stop(self):
         """请求停止训练（优雅停止，不强杀线程）"""
         self._stop_requested = True
         if self._trainer_ref is not None:
-            # ultralytics Trainer 在下一个 epoch 检查此标志
             self._trainer_ref.stop = True
 
-    # ── 私有回调 ─────────────────────────────
     def _on_train_start(self, trainer):
         self._trainer_ref = trainer
         self.log.emit(f"[训练开始] 模型: {self.config.model_pt}  共 {self.config.epochs} epochs")
@@ -198,7 +167,6 @@ class TrainThread(QThread):
         total = trainer.epochs
         self.progress.emit(epoch, total)
 
-        # 收集本 epoch 指标
         loss_names = getattr(trainer, "loss_names", [])
         loss_items = getattr(trainer, "loss_items", [])
         m: dict = {"epoch": epoch, "total": total}
@@ -210,7 +178,6 @@ class TrainThread(QThread):
                 except (TypeError, ValueError):
                     pass
 
-        # mAP 等验证指标
         if hasattr(trainer, "metrics") and trainer.metrics:
             for k, v in trainer.metrics.items():
                 try:
@@ -220,7 +187,6 @@ class TrainThread(QThread):
 
         self.metrics.emit(m)
 
-        # 构造简洁日志行
         loss_str = "  ".join(
             f"{k}={v:.4f}" for k, v in m.items()
             if k not in ("epoch", "total") and isinstance(v, float)
@@ -231,18 +197,15 @@ class TrainThread(QThread):
         self.log.emit("[训练结束] 正在保存最终权重...")
 
     def _on_val_end(self, validator):
-        pass  # 验证指标已在 epoch_end 捕获
+        pass
 
-    # ── QThread.run ───────────────────────────
     def run(self):
         try:
-            # 延迟导入，避免主线程启动变慢
             from ultralytics import YOLO
 
             self.log.emit(f"[初始化] 加载预训练模型 {self.config.model_pt} ...")
             model = YOLO(self.config.model_pt)
 
-            # 注册回调
             model.add_callback("on_train_start",     self._on_train_start)
             model.add_callback("on_train_epoch_end", self._on_train_epoch_end)
             model.add_callback("on_train_end",       self._on_train_end)
@@ -259,7 +222,6 @@ class TrainThread(QThread):
 
             best = self.config.best_pt
             if not best.exists():
-                # ultralytics 有时把 best.pt 保存在不同地方
                 alt = self.config.output_dir / "weights" / "last.pt"
                 if alt.exists():
                     best = alt
@@ -278,14 +240,9 @@ class TrainThread(QThread):
         except Exception:
             self.finished_err.emit(traceback.format_exc())
 
-
-# ──────────────────────────────────────────────
-#  ONNX 导出（训练后调用）
-# ──────────────────────────────────────────────
-
 class ExportThread(QThread):
     log         = pyqtSignal(str)
-    finished_ok = pyqtSignal(Path)     # onnx 文件路径
+    finished_ok = pyqtSignal(Path)
     finished_err = pyqtSignal(str)
 
     def __init__(self, pt_path: Path, imgsz: int = 320, parent=None):

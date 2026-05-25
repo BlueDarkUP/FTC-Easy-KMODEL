@@ -1,8 +1,3 @@
-"""
-core/convertor.py
-ONNX → kmodel 转换线程 (终极修复版：彻底解决维度解析引起的 0xC0000409 闪退及内存溢出)
-"""
-
 from __future__ import annotations
 
 import os
@@ -24,9 +19,8 @@ from PyQt6.QtCore import QThread, pyqtSignal
 class ConvertConfig:
     onnx_path:   Path
     kmodel_path: Path
-    dataset_dir: Path          # 训练集图片目录
+    dataset_dir: Path
 
-    # compile_options
     target:           str   = "k230"
     input_type:       str   = "uint8"
     input_layout:     str   = "NCHW"
@@ -41,7 +35,6 @@ class ConvertConfig:
     dump_asm:         bool  = False
     dump_dir:         str   = "./dump"
 
-    # ptq_options
     calibrate_method:                   str  = "NoClip"
     finetune_weights_method:            str  = "NoFineTuneWeights"
     quant_type:                         str  = "uint8"
@@ -54,7 +47,7 @@ class ConvertConfig:
     export_weight_range_by_channel:     bool = False
 
     max_calib_images: int = 200
-    input_shape: Optional[list] = None   # [1, 3, H, W]
+    input_shape: Optional[list] = None
 
 
 def _padding_square(img: np.ndarray) -> np.ndarray:
@@ -72,8 +65,8 @@ def _process_image(img: np.ndarray, size: int) -> np.ndarray:
     img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
     img = _padding_square(img)
     img = cv2.resize(img, (size, size))
-    img = np.transpose(img, (2, 0, 1))       # HWC → CHW
-    img = np.expand_dims(img, axis=0)         # → [1,C,H,W]
+    img = np.transpose(img, (2, 0, 1))
+    img = np.expand_dims(img, axis=0)
     return img
 
 
@@ -148,7 +141,7 @@ def convert_onnx_to_kmodel(config: ConvertConfig, log_fn=None):
     _setup_nncase_env()
 
     try:
-        import nncase  # noqa: PLC0415
+        import nncase
     except RuntimeError as e:
         if "hostfxr" in str(e):
             log("[转换] 致命错误：缺少 .NET 7.0 运行时核心 (0x80008096)。")
@@ -163,16 +156,13 @@ def convert_onnx_to_kmodel(config: ConvertConfig, log_fn=None):
     abs_onnx_path = Path(config.onnx_path).resolve()
     abs_kmodel_path = Path(config.kmodel_path).resolve()
 
-    # 🔴 【关键修复】：跳过危险的动态维度解析，强制定死 K230 标准单图输入 [1, 3, 320, 320]
     config.input_shape = [1, 3, 320, 320]
     size = 320
     log(f"[转换] 强制设定 K230 标准输入维度: {config.input_shape}")
 
-    # ── 收集校准图片 (绝对路径模式) ──
     calib_np = _collect_calib_images(config.dataset_dir, size, config.max_calib_images, log)
     log(f"[转换] 实际成功载入量化校准图片数: {calib_np.shape[0]}")
 
-    # ── compile_options ──
     co = nncase.CompileOptions()
     co.target           = config.target
     co.dump_ir          = config.dump_ir
@@ -190,7 +180,6 @@ def convert_onnx_to_kmodel(config: ConvertConfig, log_fn=None):
     co.letterbox_value  = config.letterbox_value
     co.output_layout    = config.output_layout
 
-    # ── PTQ options ──
     ptq = nncase.PTQTensorOptions()
     ptq.calibrate_method                    = config.calibrate_method
     ptq.finetune_weights_method             = config.finetune_weights_method
@@ -205,7 +194,6 @@ def convert_onnx_to_kmodel(config: ConvertConfig, log_fn=None):
     ptq.samples_count                       = calib_np.shape[0]
     ptq.set_tensor_data([calib_np])
 
-    # ── 编译 ──
     log("[转换] 创建编译器并注入配置...")
     compiler = nncase.Compiler(co)
 
@@ -222,7 +210,6 @@ def convert_onnx_to_kmodel(config: ConvertConfig, log_fn=None):
     with open(abs_kmodel_path, "wb") as f:
         f.write(compiler.gencode_tobytes())
 
-    # 【终极防呆双保险】检查输出大小，确保不是 0KB
     if abs_kmodel_path.stat().st_size == 0:
         raise RuntimeError("❌ 转换出的 kmodel 文件体积为 0 字节，转换实质失败！")
 

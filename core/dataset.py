@@ -1,9 +1,3 @@
-"""
-core/dataset.py
-数据集解析、验证、结构推断
-支持 YOLO detect / classify / segment 三种格式
-"""
-
 from __future__ import annotations
 
 import os
@@ -34,10 +28,10 @@ class TaskType(str, Enum):
 class DatasetInfo:
     root: Path
     task: TaskType
-    names: list[str]          # 类别名称列表，按 ID 排序
-    train_dir: Path           # 训练集图片目录（绝对路径）
-    val_dir: Optional[Path]   # 验证集图片目录（可为 None）
-    data_yaml: Path           # data.yaml 路径
+    names: list[str]
+    train_dir: Path
+    val_dir: Optional[Path]
+    data_yaml: Path
     warnings: list[str] = field(default_factory=list)
 
     @property
@@ -58,11 +52,6 @@ class DatasetInfo:
             for w in self.warnings:
                 lines.append(f"  ⚠ {w}")
         return "\n".join(lines)
-
-
-# ──────────────────────────────────────────────
-#  内部工具函数
-# ──────────────────────────────────────────────
 
 def _parse_names(raw) -> list[str]:
     """将 data.yaml 中的 names 字段统一转为有序列表"""
@@ -86,22 +75,10 @@ def _count_images(directory: Path) -> int:
         return 0
     return sum(1 for f in directory.rglob("*") if f.suffix.lower() in exts)
 
-
-# ──────────────────────────────────────────────
-#  任务类型推断（不依赖 data.yaml）
-# ──────────────────────────────────────────────
-
 def _infer_task_from_structure(root: Path) -> Optional[TaskType]:
-    """
-    根据目录结构推断任务类型：
-    - 有 labels/ 且 labels 下有 .txt  → detect 或 segment
-      - segment 判断：任意 .txt 首行第一个数值组数 == 5 以上 → segment
-    - 无 labels/，images/ 下直接是子目录（每目录一类）→ classify
-    """
     labels_dir = root / "labels"
     images_dir = root / "images"
 
-    # classify 特征：images/train/classA/img.jpg
     if images_dir.exists() and not labels_dir.exists():
         subdirs = [d for d in images_dir.iterdir() if d.is_dir()]
         if subdirs:
@@ -110,13 +87,11 @@ def _infer_task_from_structure(root: Path) -> Optional[TaskType]:
                 return TaskType.CLASSIFY
 
     if labels_dir.exists():
-        # 取第一个 .txt 判断是 detect 还是 segment
         txt_files = list(labels_dir.rglob("*.txt"))
         if txt_files:
             try:
                 with open(txt_files[0]) as f:
                     first_line = f.readline().strip().split()
-                # segment: class x1 y1 x2 y2 ... (>5 values)
                 if len(first_line) > 5:
                     return TaskType.SEGMENT
                 return TaskType.DETECT
@@ -126,10 +101,6 @@ def _infer_task_from_structure(root: Path) -> Optional[TaskType]:
 
     return None
 
-
-# ──────────────────────────────────────────────
-#  公开 API
-# ──────────────────────────────────────────────
 
 class DatasetError(Exception):
     """数据集验证错误，携带用户可读的错误信息"""
@@ -147,7 +118,6 @@ def load_dataset(root: str | Path) -> DatasetInfo:
     if not root.exists():
         raise DatasetError(f"数据集路径不存在: {root}")
 
-    # ── 1. 找 data.yaml ──────────────────────────
     data_yaml_path = _find_existing(root / "data.yaml", root / "dataset.yaml")
     if data_yaml_path is None:
         raise DatasetError(
@@ -156,7 +126,6 @@ def load_dataset(root: str | Path) -> DatasetInfo:
             f"目录内容: {[p.name for p in root.iterdir()]}"
         )
 
-    # ── 2. 解析 data.yaml ────────────────────────
     with open(data_yaml_path, encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
 
@@ -172,11 +141,8 @@ def load_dataset(root: str | Path) -> DatasetInfo:
     if not names:
         raise DatasetError("data.yaml 的 names 列表为空")
 
-    # ── 3. 推断任务类型 ──────────────────────────
-    # 先尝试从目录结构推断，再尝试从 data.yaml 字段
     task = _infer_task_from_structure(root)
     if task is None:
-        # 部分 data.yaml 会有 task 字段（ultralytics 新格式）
         task_str = raw.get("task", "")
         try:
             task = TaskType(task_str)
@@ -184,11 +150,9 @@ def load_dataset(root: str | Path) -> DatasetInfo:
             warnings.append("无法自动推断任务类型，默认使用 detect")
             task = TaskType.DETECT
 
-    # ── 4. 确定训练集路径 ────────────────────────
     train_rel = raw.get("train", "images/train")
     val_rel   = raw.get("val",   "images/val")
 
-    # data.yaml 中 path 字段可以覆盖根目录
     yaml_root = Path(raw["path"]).resolve() if "path" in raw else root
 
     train_dir = _find_existing(
@@ -211,7 +175,6 @@ def load_dataset(root: str | Path) -> DatasetInfo:
             f"请确认数据集结构正确。"
         )
 
-    # ── 5. 统计图片数量并给出警告 ────────────────
     n_train = _count_images(train_dir)
     if n_train == 0:
         raise DatasetError(f"训练集目录中没有图片: {train_dir}")
@@ -221,7 +184,6 @@ def load_dataset(root: str | Path) -> DatasetInfo:
     if val_dir is None:
         warnings.append("未找到验证集目录，训练时将使用部分训练集作为验证")
 
-    # ── 6. classify 专项检查 ─────────────────────
     if task == TaskType.CLASSIFY:
         class_dirs = [d for d in train_dir.iterdir() if d.is_dir()]
         if not class_dirs:

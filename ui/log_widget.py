@@ -6,7 +6,6 @@ class LogWidget(QTextEdit):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setReadOnly(True)
-        # 使用现代等宽字体
         self.setFont(QFont("JetBrains Mono", 10))
         if self.fontInfo().family() != "JetBrains Mono":
             self.setFont(QFont("Consolas", 10))
@@ -40,7 +39,6 @@ class LogWidget(QTextEdit):
             icon = "✓"
             weight = "bold"
 
-        # 使用 HTML 实现左边条和图标排版
         html_text = f"""
         <div style="border-left: 3px solid {border_color}; padding-left: 10px; margin-bottom: 4px; margin-top: 2px;">
             <span style="color: {color}; font-weight: {weight};">{icon}&nbsp;&nbsp;{text}</span>

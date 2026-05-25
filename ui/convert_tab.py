@@ -41,7 +41,6 @@ class ConvertTab(QWidget):
         layout.setContentsMargins(0, 10, 0, 10)
         layout.setSpacing(20)
 
-        # ── 显示信息卡片 ──
         app_card, app_grid = self._create_card("Device Display Info (板端显示)")
 
         self.edit_name_en = QLineEdit("My Model")
@@ -72,7 +71,6 @@ class ConvertTab(QWidget):
 
         layout.addWidget(app_card)
 
-        # ── 推理阈值卡片 ──
         thres_card, thres_grid = self._create_card("Inference Thresholds & FPS")
 
         self.spin_det = QDoubleSpinBox()

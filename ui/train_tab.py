@@ -45,7 +45,6 @@ class TrainTab(QWidget):
         layout.setContentsMargins(0, 10, 0, 10)
         layout.setSpacing(20)
 
-        # ── 数据集卡片 ──
         ds_card, ds_layout = self._create_card("Dataset Configuration")
 
         self.path_edit = QLineEdit()
@@ -67,11 +66,9 @@ class TrainTab(QWidget):
         self._add_field(ds_layout, 2, 0, "Inferred Task", self.combo_task)
         layout.addWidget(ds_card)
 
-        # ── 参数卡片组 ──
         params_layout = QHBoxLayout()
         params_layout.setSpacing(20)
 
-        # 基础参数
         train_card, train_grid = self._create_card("Basic Parameters")
         self.combo_backbone = QComboBox()
         self.combo_backbone.addItems(["yolov8n", "yolo11n"])
@@ -95,7 +92,6 @@ class TrainTab(QWidget):
         self._add_field(train_grid, 2, 0, "Device", self.combo_device)
         params_layout.addWidget(train_card)
 
-        # 高级参数
         adv_card, adv_grid = self._create_card("Hyperparameters")
         self.spin_lr0 = QDoubleSpinBox()
         self.spin_lr0.setRange(0.0001, 1.0)

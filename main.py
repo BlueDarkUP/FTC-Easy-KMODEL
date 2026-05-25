@@ -2,6 +2,25 @@
 # -*- coding: utf-8 -*-
 
 import sys
+import os
+import subprocess
+
+if hasattr(sys, 'frozen'):
+    _original_run = subprocess.run
+    def _hooked_run(args, **kwargs):
+        if args and args[0] == "pip" and "show" in args and "nncase" in args:
+            try:
+                import nncase
+                nncase_path = os.path.dirname(nncase.__file__)
+                class MockResult:
+                    stdout = f"Location: {nncase_path}\n".encode('utf-8')
+                    returncode = 0
+                return MockResult()
+            except Exception:
+                pass
+        return _original_run(args, **kwargs)
+    subprocess.run = _hooked_run
+
 from PyQt6.QtWidgets import QApplication
 from ui.main_window import MainWindow
 
@@ -10,9 +29,7 @@ def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
 
-    # 现代极简黑白灰主题 (Modern Minimalist Monochrome)
-    modern_qss = """
-        /* 全局背景与字体 */
+    modern_qss = """、
         QMainWindow, QTabWidget > QWidget {
             background-color: #F4F5F7;
         }
@@ -22,12 +39,10 @@ def main():
             font-size: 13px;
         }
 
-        /* 强制文字标签、单选/复选框背景透明，防止出现灰色底块 */
         QLabel, QCheckBox, QRadioButton {
             background: transparent;
         }
 
-        /* 卡片化容器 */
         QFrame#card {
             background-color: #FFFFFF;
             border: 1px solid #E8E8E8;
@@ -39,7 +54,6 @@ def main():
             border-radius: 12px;
         }
 
-        /* 选项卡 (Linear 风格) */
         QTabWidget::pane {
             border: none;
             background: transparent;
@@ -63,7 +77,6 @@ def main():
             color: #333333;
         }
 
-        /* 普通输入框 */
         QLineEdit {
             background-color: #F9F9F9;
             border: 1px solid #E0E0E0;
@@ -73,7 +86,6 @@ def main():
             selection-background-color: #DDDDDD;
         }
 
-        /* 下拉框 */
         QComboBox {
             background-color: #F9F9F9;
             border: 1px solid #E0E0E0;
@@ -94,7 +106,6 @@ def main():
             outline: none;
         }
 
-        /* 数字输入框：彻底隐藏老旧上下箭头，保持现代文本框形态并恢复宽敞内边距 */
         QSpinBox, QDoubleSpinBox {
             background-color: #F9F9F9;
             border: 1px solid #E0E0E0;
@@ -110,13 +121,11 @@ def main():
             background: transparent;
         }
 
-        /* 输入框焦点状态 */
         QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus, QComboBox:focus {
             border: 1px solid #111111;
             background-color: #FFFFFF;
         }
 
-        /* 按钮 (Buttons) - 默认样式 */
         QPushButton {
             background-color: #FFFFFF;
             color: #111111;
@@ -138,7 +147,6 @@ def main():
             border: 1px solid #EEEEEE;
         }
 
-        /* 核心启动按钮 */
         QPushButton#primaryBtn {
             background-color: #111111;
             color: #FFFFFF;
@@ -156,7 +164,6 @@ def main():
             color: #999999;
         }
 
-        /* 进度条 */
         QProgressBar {
             border: none;
             background-color: #E8E8E8;
@@ -169,7 +176,6 @@ def main():
             border-radius: 4px;
         }
 
-        /* 状态胶囊标签 */
         QLabel#capsule {
             background-color: #111111;
             color: #FFFFFF;
@@ -191,7 +197,7 @@ def main():
     app.setStyleSheet(modern_qss)
 
     window = MainWindow()
-    window.resize(960, 800)  # 稍微加宽，适配网格布局
+    window.resize(960, 800)
     window.show()
     sys.exit(app.exec())
 

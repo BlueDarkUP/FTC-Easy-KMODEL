@@ -36,14 +36,12 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(20)
 
-        # ── 顶部：状态面板 (Header 卡片) ──
         header_frame = QFrame()
         header_frame.setObjectName("header")
         header_layout = QVBoxLayout(header_frame)
         header_layout.setContentsMargins(20, 16, 20, 16)
         header_layout.setSpacing(12)
 
-        # 标签区 (Capsule Tags)
         tags_layout = QHBoxLayout()
         self.tag_status = QLabel("● Ready")
         self.tag_status.setObjectName("capsule")
@@ -71,7 +69,6 @@ class MainWindow(QMainWindow):
         header_layout.addWidget(self.progress_bar)
         layout.addWidget(header_frame)
 
-        # ── 中部：工作区 ──
         self.tabs = QTabWidget()
         self.train_tab = TrainTab()
         self.convert_tab = ConvertTab()
@@ -82,11 +79,9 @@ class MainWindow(QMainWindow):
 
         self.train_tab.dataset_selected.connect(self._on_dataset_selected)
 
-        # ── 下部：终端 (Log) ──
         self.log_widget = LogWidget()
         layout.addWidget(self.log_widget, stretch=2)
 
-        # ── 底部：控制按钮 ──
         control_layout = QHBoxLayout()
         control_layout.setSpacing(16)
 
@@ -101,7 +96,6 @@ class MainWindow(QMainWindow):
         self.btn_start.setObjectName("primaryBtn")
         self.btn_start.setFixedHeight(44)
 
-        # 为 Start 按钮添加软阴影 (悬浮立体感)
         shadow = QGraphicsDropShadowEffect()
         shadow.setBlurRadius(16)
         shadow.setColor(QColor(0, 0, 0, 40))
@@ -126,7 +120,6 @@ class MainWindow(QMainWindow):
             self.current_dataset_info = load_dataset(ds_path)
             self.train_tab.set_inferred_task(self.current_dataset_info.task)
 
-            # 更新胶囊标签 UI
             self.tag_dataset.setText("Dataset Loaded")
             self.tag_dataset.setStyleSheet("background-color: #E8E8E8; border: none; color: #111111;")
             self.tag_model.setText(self.current_dataset_info.task.value.capitalize())

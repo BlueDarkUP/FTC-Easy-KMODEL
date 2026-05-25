@@ -1,10 +1,3 @@
-"""
-core/packager.py
-生成 HuskyLens V2 安装包
-与官方 DFRobot 工具 100% 字节级对齐的打包逻辑
-包含参数释放、浮点截断安全保护及内置透明图标防挂起
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -38,7 +31,6 @@ _INFER_MODULE_MAP: dict[str, str] = {
     "yolo11n-seg": "object-segmentation-segment",
 }
 
-# 兜底用的 60x60 全透明合规 PNG（Base64 格式），防止因为不选图标导致主板系统崩溃
 _DEFAULT_ICON_B64 = b"iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAA8SURBVGhD7cExAQAAAMKg9U9tCF8gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgNxm8AAHpL5w2AAAAAElFTkSuQmCC"
 
 @dataclass
@@ -55,7 +47,6 @@ class PackageConfig:
     icon_path: Optional[Path] = None
     output_dir: Path = Path("package_output")
 
-    # 全部放开给 UI 传参
     det_threshold: float = 0.6
     nms_threshold: float = 0.45
     msk_threshold: float = 0.6
@@ -86,14 +77,13 @@ def _build_conf_json(cfg: PackageConfig) -> dict:
     base_model_key = cfg.base_model_key
     infer_module = _INFER_MODULE_MAP.get(base_model_key, "object-detection-detector")
 
-    # 🔴【核心修复】：强制保留两位小数 round(x, 2)，防止出现 0.60000000001 导致主板 C++ JSON 解析器溢出崩溃！
     det_val = round(cfg.det_threshold, 2)
     nms_val = round(cfg.nms_threshold, 2)
 
     defconfig: dict = {"conf_thres": det_val}
     if task == TaskType.DETECT:
         defconfig["det_thres"] = det_val
-        defconfig["nms_thres"] = nms_val   # 🔴【核心修复】：正式接入 UI 界面的 NMS 传参！
+        defconfig["nms_thres"] = nms_val
     elif task == TaskType.SEGMENT:
         defconfig["det_thres"] = det_val
         defconfig["nms_thres"] = nms_val
@@ -111,7 +101,7 @@ def _build_conf_json(cfg: PackageConfig) -> dict:
                 "width": 864,
                 "height": 486,
             },
-            "fps_limit": cfg.fps_limit,  # 接入 UI 界面的 FPS 控制
+            "fps_limit": cfg.fps_limit,
             "model_info": [
                 {
                     "name": infer_module,
@@ -158,7 +148,7 @@ def _zip_with_md5(source_dir: Path, output_dir: Path, base_name: str) -> Path:
                 rel_p = abs_p.relative_to(source_dir)
 
                 zinfo = zipfile.ZipInfo.from_file(abs_p, arcname=str(rel_p.as_posix()))
-                zinfo.external_attr = 0x81b60000  # 确保 Linux 权限正确
+                zinfo.external_attr = 0x81b60000
                 zinfo.compress_type = zipfile.ZIP_DEFLATED
 
                 with open(abs_p, "rb") as f:
@@ -202,7 +192,6 @@ def build_package(cfg: PackageConfig, log_fn=None) -> Path:
     log(f"[打包] 复制 kmodel → {kmodel_dest.name} ...")
     shutil.copy2(cfg.kmodel_path, kmodel_dest)
 
-    # 🔴【核心修复】：保障即使在没选图标时，也会强制生成合法占位图标，防止 C++ UI 抛异常
     if cfg.icon_path and cfg.icon_path.exists():
         log("[打包] 复制 icon.png ...")
         shutil.copy2(cfg.icon_path, staging / "icon.png")

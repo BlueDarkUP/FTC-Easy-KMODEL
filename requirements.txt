@@ -1,0 +1,6 @@
+PyQt6>=6.5.0
+ultralytics>=8.0.0
+opencv-python>=4.8.0
+numpy>=1.23.0
+PyYAML>=6.0
+./nncase_kpu-2.10.0-py2.py3-none-win_amd64.whl
