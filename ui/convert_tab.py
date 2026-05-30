@@ -1,7 +1,7 @@
-# --- START OF FILE ui/convert_tab.py ---
 from pathlib import Path
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
-                             QLabel, QLineEdit, QPushButton, QFileDialog, QDoubleSpinBox, QSpinBox, QFrame)
+                             QLabel, QLineEdit, QFileDialog, QDoubleSpinBox, QSpinBox, QFrame)
+from ui.animations import AnimatedButton
 
 
 class ConvertTab(QWidget):
@@ -51,7 +51,7 @@ class ConvertTab(QWidget):
         self.edit_icon = QLineEdit()
         self.edit_icon.setReadOnly(True)
         self.edit_icon.setPlaceholderText("必须选择高清图标 (*.png)")
-        self.btn_browse_icon = QPushButton("Browse")
+        self.btn_browse_icon = AnimatedButton("Browse")
         self.btn_browse_icon.clicked.connect(self._browse_icon)
 
         icon_box = QHBoxLayout()
@@ -115,4 +115,3 @@ class ConvertTab(QWidget):
         config.nms_threshold = self.spin_nms.value()
         config.fps_limit = self.spin_fps.value()
         config.icon_path = self.icon_path
-# --- END OF FILE ---

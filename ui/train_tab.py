@@ -1,9 +1,10 @@
 from pathlib import Path
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
-                             QLineEdit, QPushButton, QComboBox, QSpinBox,
+                             QLineEdit, QComboBox, QSpinBox,
                              QDoubleSpinBox, QFileDialog, QFrame, QLabel)
 from PyQt6.QtCore import pyqtSignal
 from core.dataset import TaskType
+from ui.animations import AnimatedButton
 
 
 class TrainTab(QWidget):
@@ -49,7 +50,7 @@ class TrainTab(QWidget):
 
         self.path_edit = QLineEdit()
         self.path_edit.setPlaceholderText("选择包含 data.yaml 的目录")
-        self.btn_browse_ds = QPushButton("Browse")
+        self.btn_browse_ds = AnimatedButton("Browse")
         self.btn_browse_ds.clicked.connect(self._browse_dataset)
 
         path_box = QHBoxLayout()

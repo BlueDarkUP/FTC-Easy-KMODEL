@@ -1,4 +1,5 @@
-from PyQt6.QtWidgets import QTextEdit
+from PyQt6.QtWidgets import QTextEdit, QGraphicsOpacityEffect
+from PyQt6.QtCore import QPropertyAnimation, QEasingCurve
 from PyQt6.QtGui import QFont, QTextCursor
 
 
@@ -19,6 +20,16 @@ class LogWidget(QTextEdit):
             }
         """)
         self.setLineWrapMode(QTextEdit.LineWrapMode.NoWrap)
+
+        # 终端启动渐隐过渡
+        effect = QGraphicsOpacityEffect(self)
+        self.setGraphicsEffect(effect)
+        self.anim = QPropertyAnimation(effect, b"opacity")
+        self.anim.setDuration(800)
+        self.anim.setStartValue(0.0)
+        self.anim.setEndValue(1.0)
+        self.anim.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.anim.start()
 
     def append_log(self, text: str, is_error: bool = False, is_success: bool = False):
         self.moveCursor(QTextCursor.MoveOperation.End)
