@@ -1,8 +1,9 @@
+# --- START OF FILE ui/main_window.py ---
 import os
 from pathlib import Path
 from PyQt6.QtWidgets import (QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
                              QTabWidget, QPushButton, QLabel, QProgressBar,
-                             QMessageBox, QFileDialog, QFrame, QGraphicsDropShadowEffect)
+                             QFileDialog, QFrame, QGraphicsDropShadowEffect, QDialog)
 from PyQt6.QtGui import QColor
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication
@@ -15,6 +16,91 @@ from core.packager import PackageConfig, PackageThread
 from ui.train_tab import TrainTab
 from ui.convert_tab import ConvertTab
 from ui.log_widget import LogWidget
+from ui.chart_widget import ChartWidget
+
+
+class ElegantMessageBox(QDialog):
+    """
+    完全自定义的现代化、极简风格弹出提示框，彻底替代原生 QMessageBox。
+    """
+
+    def __init__(self, title: str, text: str, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(title)
+        self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setModal(True)
+
+        self.setMinimumSize(360, 180)
+        self.setMaximumSize(420, 260)
+
+        # 基础窗口布局
+        main_layout = QVBoxLayout(self)
+        main_layout.setContentsMargins(12, 12, 12, 12)
+
+        # 卡片容器
+        card = QFrame()
+        card.setObjectName("dialogCard")
+        card.setStyleSheet("""
+            QFrame#dialogCard {
+                background-color: #FFFFFF;
+                border: 1px solid #EAEAEA;
+                border-radius: 14px;
+            }
+        """)
+
+        # 为卡片施加柔和优雅的阴影
+        shadow = QGraphicsDropShadowEffect()
+        shadow.setBlurRadius(20)
+        shadow.setColor(QColor(0, 0, 0, 30))
+        shadow.setOffset(0, 4)
+        card.setGraphicsEffect(shadow)
+
+        # 卡片内部布局
+        card_layout = QVBoxLayout(card)
+        card_layout.setContentsMargins(22, 22, 22, 22)
+        card_layout.setSpacing(14)
+
+        # 标题栏
+        title_label = QLabel(title)
+        title_label.setStyleSheet("font-size: 15px; font-weight: 700; color: #111111; border: none;")
+        card_layout.addWidget(title_label)
+
+        # 提示内容
+        body_label = QLabel(text)
+        body_label.setWordWrap(True)
+        body_label.setStyleSheet("font-size: 13px; color: #555555; line-height: 1.5; border: none;")
+        card_layout.addWidget(body_label, stretch=1)
+
+        # 底部操作栏
+        btn_layout = QHBoxLayout()
+        btn_layout.addStretch()
+
+        ok_button = QPushButton("确 认")
+        ok_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        # 独立QSS样式，确保弹窗按钮风格与主界面主按钮一致
+        ok_button.setStyleSheet("""
+            QPushButton {
+                background-color: #111111;
+                color: #FFFFFF;
+                border: none;
+                border-radius: 8px;
+                font-weight: 600;
+                font-size: 13px;
+                padding: 8px 20px;
+            }
+            QPushButton:hover {
+                background-color: #333333;
+            }
+            QPushButton:pressed {
+                background-color: #000000;
+            }
+        """)
+        ok_button.clicked.connect(self.accept)
+        btn_layout.addWidget(ok_button)
+
+        card_layout.addLayout(btn_layout)
+        main_layout.addWidget(card)
 
 
 class MainWindow(QMainWindow):
@@ -32,8 +118,15 @@ class MainWindow(QMainWindow):
     def _setup_ui(self):
         main_widget = QWidget()
         self.setCentralWidget(main_widget)
-        layout = QVBoxLayout(main_widget)
-        layout.setContentsMargins(24, 24, 24, 24)
+
+        root_layout = QHBoxLayout(main_widget)
+        root_layout.setContentsMargins(24, 24, 24, 24)
+        root_layout.setSpacing(24)
+
+        # ================== 左侧面板 (操作界面) ==================
+        left_panel = QWidget()
+        layout = QVBoxLayout(left_panel)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(20)
 
         header_frame = QFrame()
@@ -111,6 +204,72 @@ class MainWindow(QMainWindow):
         control_layout.addWidget(self.btn_start, stretch=3)
         layout.addLayout(control_layout)
 
+        # ================== 右侧面板 (实时多通道图表) ==================
+        self.chart_widget = ChartWidget()
+
+        root_layout.addWidget(left_panel, stretch=5)
+        root_layout.addWidget(self.chart_widget, stretch=7)
+
+    def _show_elegant_warning(self, title: str, text: str):
+        """调用现代扁平化样式提示弹窗"""
+        dialog = ElegantMessageBox(title, text, self)
+        dialog.exec()
+
+    def _validate_inputs(self) -> bool:
+        """核心数据和逻辑合法性审查"""
+        # 1. 验证设备图标 Icon 是否配置
+        icon_path = self.convert_tab.get_icon_path()
+        if not icon_path or not icon_path.exists():
+            self._show_elegant_warning(
+                "配置缺失",
+                "请前往 [Packaging] 标签页上传您的 60x60 PNG 格式图标。\nHuskyLens 固件要求安装包内必须拥有图标，否则设备端可能会产生黑屏崩溃异常。"
+            )
+            return False
+
+        # 2. 验证设备显示名称的大小写规则
+        name_en = self.convert_tab.edit_name_en.text().strip()
+        name_zh = self.convert_tab.edit_name_zh.text().strip()
+        name_tw = self.convert_tab.edit_name_tw.text().strip()
+
+        if not name_en or not name_zh or not name_tw:
+            self._show_elegant_warning(
+                "配置错误",
+                "名称配置项不可为空，请完善 [Packaging] 内的设备显示名称。"
+            )
+            return False
+
+        def check_english_capitalization(text: str) -> bool:
+            # 顺序扫描，定位第一个出现的英文字符
+            for char in text:
+                if 'a' <= char <= 'z':
+                    return False  # 第一个英文字母是小写，不通过
+                elif 'A' <= char <= 'Z':
+                    return True  # 第一个英文字母是大写，通过
+            return True  # 纯中文字符无英文，视为合规
+
+        if not check_english_capitalization(name_en):
+            self._show_elegant_warning(
+                "名称格式不合规",
+                f"英文名称「{name_en}」中含有英文，其首个英文字母必须大写。"
+            )
+            return False
+
+        if not check_english_capitalization(name_zh):
+            self._show_elegant_warning(
+                "名称格式不合规",
+                f"简体中文名称「{name_zh}」中包含英文，其首个英文字母必须大写。"
+            )
+            return False
+
+        if not check_english_capitalization(name_tw):
+            self._show_elegant_warning(
+                "名称格式不合规",
+                f"繁体中文名称「{name_tw}」中包含英文，其首个英文字母必须大写。"
+            )
+            return False
+
+        return True
+
     def log(self, msg: str, is_error=False, is_success=False):
         self.log_widget.append_log(msg, is_error=is_error, is_success=is_success)
 
@@ -147,7 +306,11 @@ class MainWindow(QMainWindow):
 
     def resume_from_onnx(self):
         if not self.current_dataset_info:
-            QMessageBox.warning(self, "提示", "请先选择数据集路径。")
+            self._show_elegant_warning("操作中止", "请先选择有效的数据集路径。")
+            return
+
+        # 前置数据与格式审查
+        if not self._validate_inputs():
             return
 
         onnx_path, _ = QFileDialog.getOpenFileName(
@@ -162,11 +325,16 @@ class MainWindow(QMainWindow):
 
     def start_pipeline(self):
         if not self.current_dataset_info:
-            QMessageBox.warning(self, "提示", "请先选择有效的数据集。")
+            self._show_elegant_warning("操作中止", "请先选择有效的数据集。")
+            return
+
+        # 前置数据与格式审查
+        if not self._validate_inputs():
             return
 
         self.current_dataset_info.task = self.train_tab.get_task_type()
         self.log_widget.clear_log()
+        self.chart_widget.clear_charts()
         self.set_ui_locked(True)
         self.progress_bar.setValue(0)
         self.tag_status.setText("● Running")
@@ -183,6 +351,7 @@ class MainWindow(QMainWindow):
         self.train_thread = TrainThread(train_cfg)
         self.train_thread.log.connect(self.log)
         self.train_thread.progress.connect(lambda e, t: self.progress_bar.setValue(int(e / t * 100)))
+        self.train_thread.metrics.connect(self.chart_widget.update_metrics)
         self.train_thread.finished_ok.connect(self._on_train_success)
         self.train_thread.finished_err.connect(self._on_pipeline_error)
         self.train_thread.start()
@@ -252,3 +421,4 @@ class MainWindow(QMainWindow):
         self.lbl_status.setText("Pipeline Halted due to Error")
         self.log(f"异常:\n{err_msg}", is_error=True)
         self.set_ui_locked(False)
+# --- END OF FILE ---

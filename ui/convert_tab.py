@@ -1,3 +1,4 @@
+# --- START OF FILE ui/convert_tab.py ---
 from pathlib import Path
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
                              QLabel, QLineEdit, QPushButton, QFileDialog, QDoubleSpinBox, QSpinBox, QFrame)
@@ -49,7 +50,7 @@ class ConvertTab(QWidget):
 
         self.edit_icon = QLineEdit()
         self.edit_icon.setReadOnly(True)
-        self.edit_icon.setPlaceholderText("留空自动生成占位图")
+        self.edit_icon.setPlaceholderText("必须选择高清图标 (*.png)")
         self.btn_browse_icon = QPushButton("Browse")
         self.btn_browse_icon.clicked.connect(self._browse_icon)
 
@@ -95,10 +96,13 @@ class ConvertTab(QWidget):
         layout.addStretch()
 
     def _browse_icon(self):
-        file_path, _ = QFileDialog.getOpenFileName(self, "选择图标", "", "Images (*.png *.jpg *.jpeg)")
+        file_path, _ = QFileDialog.getOpenFileName(self, "选择图标", "", "Images (*.png)")
         if file_path:
             self.icon_path = Path(file_path)
             self.edit_icon.setText(file_path)
+
+    def get_icon_path(self) -> Path:
+        return self.icon_path
 
     def apply_to_package_config(self, config):
         config.app_name_en = self.edit_name_en.text().strip()
@@ -111,3 +115,4 @@ class ConvertTab(QWidget):
         config.nms_threshold = self.spin_nms.value()
         config.fps_limit = self.spin_fps.value()
         config.icon_path = self.icon_path
+# --- END OF FILE ---

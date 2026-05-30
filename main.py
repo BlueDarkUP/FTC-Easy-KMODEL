@@ -4,6 +4,20 @@
 import sys
 import os
 import subprocess
+import multiprocessing
+
+class DummyStream:
+    def write(self, text):
+        pass
+    def flush(self):
+        pass
+    def isatty(self):
+        return False
+
+if sys.stdout is None:
+    sys.stdout = DummyStream()
+if sys.stderr is None:
+    sys.stderr = DummyStream()
 
 if hasattr(sys, 'frozen'):
     _original_run = subprocess.run
@@ -197,10 +211,11 @@ def main():
     app.setStyleSheet(modern_qss)
 
     window = MainWindow()
-    window.resize(960, 800)
+    window.resize(1440, 1100)
     window.show()
     sys.exit(app.exec())
 
 
 if __name__ == "__main__":
+    multiprocessing.freeze_support()
     main()
